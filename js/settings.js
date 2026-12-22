@@ -37,7 +37,7 @@ export function settingsScreen() {
           h('div.row2', h('button.btn.tonal', { onclick: exportFile }, 'Dela'), h('button.btn.tonal', { onclick: () => fileIn.click() }, 'Importera')), fileIn),
         !standalone ? h('div.card.setcard.install',
           h('div.card-title', 'Lägg appen på hemskärmen'),
-          h('p.hint', 'Tryck på Dela-knappen i Safari och välj "Lägg till på hemskärmen". Då öppnas appen i helskärm och fungerar utan nät.')) : null,
+          h('p.hint', 'Tryck på Dela-knappen (fyrkanten med pil upp) i Safari eller Chrome och välj "Lägg till på hemskärmen". Då öppnas appen i helskärm och fungerar utan nät.')) : null,
         h('div.section', 'Om appen'),
         h('div.card.about', h('div.about-logo', logoSvg()), h('div.card-title', 'AIM Injustering'), h('div.card-sub', `Webbversion ${VERSION} · AIM Servicepartner AB`),
           h('p.hint', 'Allt du lägger in sparas bara i den här telefonen.'))),

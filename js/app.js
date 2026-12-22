@@ -79,5 +79,11 @@ async function start() {
 start();
 
 if ('serviceWorker' in navigator) {
+  // Finns en ny version när appen öppnas laddas den direkt, men aldrig mitt i arbetet.
+  const hadController = !!navigator.serviceWorker.controller;
+  const opened = Date.now();
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (hadController && Date.now() - opened < 8000 && !/^#\/(redigera|ny-produkt)/.test(location.hash)) location.reload();
+  });
   navigator.serviceWorker.register('sw.js').catch(() => {});
 }

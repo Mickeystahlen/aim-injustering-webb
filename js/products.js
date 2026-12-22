@@ -41,7 +41,7 @@ function matches(m, p, tokens) {
 // ---------- Produkter (startsida) ----------
 export function productsScreen() {
   const reg = S.getRegistry();
-  const list = h('div.content.list');
+  const list = h('div.results-list');
   const input = h('input.search', { type: 'search', placeholder: 'Sök don, t.ex. GPDF eller 125', autocomplete: 'off', value: sessionStorage.getItem('aim-q') || '' });
   const searchBox = h('div.searchbox', icon('search'), input);
 
@@ -50,10 +50,11 @@ export function productsScreen() {
     sessionStorage.setItem('aim-q', input.value);
     list.replaceChildren();
     if (!reg.manufacturers.length) {
+      searchBox.hidden = true;
       list.append(emptyState('Bygg upp ditt produktregister', 'Lägg till en tillverkare och sedan produkter med inställningar och K-faktorer, eller importera en fil.', 'Lägg till tillverkare', addManufacturer));
       return;
     }
-    list.append(searchBox);
+    searchBox.hidden = false;
     if (q) {
       const tokens = q.split(/\s+/);
       const found = S.allProducts().filter(({ m, p }) => matches(m, p, tokens)).sort((a, b) => byName(a.p, b.p)).slice(0, 80);
@@ -90,7 +91,8 @@ export function productsScreen() {
         { label: 'Dela produktregistret', icon: 'share', onclick: exportFile },
       ])), iconButton('gear', 'Inställningar', () => (location.hash = '#/installningar'))],
     }),
-    list, fileIn,
+    // Sökrutan ligger utanför listan som ritas om, annars tappar den fokus och tangentbordet stängs.
+    h('div.content.list', searchBox, list), fileIn,
     h('button.fab', { onclick: addManufacturer }, icon('plus'), 'Ny tillverkare'));
   return { el };
 }

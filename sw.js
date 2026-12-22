@@ -1,5 +1,5 @@
 // Gör att appen fungerar utan nät. Höj CACHE vid varje ny version.
-const CACHE = 'aim-injustering-0.1.0';
+const CACHE = 'aim-injustering-0.1.1';
 const FILES = ['./', 'index.html', 'css/app.css', 'manifest.webmanifest', 'data/produkter.json',
   'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',
   ...['app', 'brand', 'calc', 'duct', 'logo', 'math', 'products', 'settings', 'store', 'theme', 'tools', 'ui', 'version'].map((f) => `js/${f}.js`)];
