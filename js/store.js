@@ -1,7 +1,7 @@
 // Lagring i telefonen: produktregistret i IndexedDB, inställningar i localStorage.
 
 const DB_NAME = 'aim-injustering';
-const SEED_VERSION = 1; // höj när de inbyggda K-faktorerna ändras
+const SEED_VERSION = 2; // höj när de inbyggda K-faktorerna ändras
 export const FORMAT = 'aim-injustering-produktregister';
 
 let db;
