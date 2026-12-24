@@ -339,6 +339,10 @@ i.done{background:var(--done)}i.ref{background:var(--p)}i.index{background:var(-
 .resume{position:absolute;left:12px;right:12px;bottom:12px;max-width:616px;margin:0 auto;z-index:5;display:flex;align-items:center;gap:8px;padding:8px 4px 8px 16px;border-radius:calc(18px*var(--r));background:var(--pc);color:var(--onpc);box-shadow:0 6px 20px rgba(0,0,0,.35),inset 0 0 0 1px var(--olv);animation:enter .3s ease-out;font-size:14px}
 .resume .grow{min-width:0}
 
+/* De nya temana har egna hörn även på knappar */
+[data-style="BLUEPRINT"]:is(html) :is(.btn,.pill,.chip,.seg,.seg button,.searchbox,.toast,.badge){border-radius:8px}
+[data-style="COPPER"]:is(html) :is(.btn,.pill,.chip,.seg,.seg button,.searchbox,.toast){border-radius:14px}
+
 /* Startskärm */
 .splash{position:fixed;inset:0;background:#101010;z-index:50;overflow:hidden;transition:opacity .35s}
 .splash.out{opacity:0;pointer-events:none}

@@ -124,6 +124,7 @@ export function sheet(content, { onClose, onBack, dirty, title } = {}) {
   };
   const self = { close, panel, back: () => { if (!(onBack && onBack())) ask(); } };
   sheets.push(self);
+  document.querySelector('.toast:not(.withaction)')?.classList.remove('show'); // får inte skymma arket
   scrim.onclick = ask;
   document.body.append(scrim, panel);
   void panel.offsetWidth; // startläget måste ritas först, annars blir det ingen rörelse

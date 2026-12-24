@@ -3,6 +3,9 @@
 Webbversion av AIM Injustering för iPhone. Ingen byggprocess: filerna i repot är appen.
 
 - `js/math.js` formler och interpolation, `js/calc.js` Kalkylatorn, `js/tools.js` Fler uträkningar, `js/products.js` Produkter, `js/store.js` lagring.
+- `js/proportional.js` och `js/advice.js` är proportionalitetsmetoden, samma logik och testfall som i Android-appen. `js/balance.js` är Injustering, `js/protocol.js` Protokoll, `js/work.js` ändrar projekt och grenar, `js/csv.js` tabellerna och `js/backup*.js` säkerhetskopian.
+- Ett fält som någon skriver i får aldrig ritas om, då stängs tangentbordet på iPhone. Mätvärden sparas bara vid knapptryck.
+- Nya filer i `js/` måste in i listan i `sw.js`.
 - `data/produkter.json` är de inbyggda K-faktorerna. Höj `SEED_VERSION` i `js/store.js` när de ändras.
 - Ny version: höj `VERSION` i `js/version.js` och `CACHE` i `sw.js` till samma nummer.
 - Test: `npm test`. Prova lokalt: `python3 -m http.server`.
