@@ -53,18 +53,33 @@ const P = {
   thermo: '<path d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z"/>',
   gauge: '<path d="M12 14l4-4"/><path d="M3.3 19a10 10 0 1 1 17.4 0"/>',
   bolt: '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>',
+  balance: '<path d="M12 3v18M7 21h10M4 7h16"/><path d="M6 7l-3.5 7a3.6 3.6 0 0 0 7 0L6 7zM18 7l-3.5 7a3.6 3.6 0 0 0 7 0L18 7z"/>',
+  list: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M7 9h.01M7 12.5h.01M7 16h.01M11 9h6M11 12.5h6M11 16h6"/>',
+  folder: '<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>',
+  drag: '<circle cx="9" cy="6" r=".8"/><circle cx="15" cy="6" r=".8"/><circle cx="9" cy="12" r=".8"/><circle cx="15" cy="12" r=".8"/><circle cx="9" cy="18" r=".8"/><circle cx="15" cy="18" r=".8"/>',
+  undo: '<polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/>',
+  minus: '<line x1="5" y1="12" x2="19" y2="12"/>',
+  check: '<polyline points="20 6 9 17 4 12"/>',
+  up: '<line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/>',
+  down: '<line x1="12" y1="5" x2="12" y2="19"/><polyline points="19 12 12 19 5 12"/>',
+  more2: '<polyline points="6 9 12 15 18 9"/>',
+  into: '<line x1="6" y1="6" x2="18" y2="18"/><polyline points="18 8 18 18 8 18"/>',
+  out: '<line x1="6" y1="18" x2="18" y2="6"/><polyline points="8 6 18 6 18 16"/>',
+  bulb: '<path d="M9 18h6M10 22h4"/><path d="M15 14.5c.3-1.3 1-2 1.7-2.8A6 6 0 1 0 6.3 8c0 1.4.5 2.7 1.4 3.7.7.8 1.3 1.5 1.5 2.8z"/>',
+  warn: '<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>',
   info: '<circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>',
 };
 export function icon(name, cls = '') {
   const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   s.setAttribute('viewBox', '0 0 24 24');
   s.setAttribute('class', 'ic ' + cls);
+  s.setAttribute('aria-hidden', 'true');
   s.innerHTML = P[name] || '';
   return s;
 }
 
 export function iconButton(name, label, onclick, cls = '') {
-  return h('button.iconbtn', { 'aria-label': label, title: label, onclick, class: cls }, icon(name));
+  return h('button.iconbtn', { type: 'button', 'aria-label': label, title: label, onclick, class: cls }, icon(name));
 }
 
 /** Sidhuvud med titel, ev. tillbakaknapp och knappar till höger. */
@@ -77,20 +92,48 @@ export function topBar(title, { back, actions = [], subtitle } = {}) {
 }
 
 // ---------- Ark som glider upp underifrån ----------
-export function sheet(content, { onClose, title } = {}) {
+const sheets = [];
+export const sheetOpen = () => sheets.length > 0;
+/** Ett svep bakåt stänger det översta arket. Returnerar false om inget ark är öppet. */
+export function backInSheet() {
+  const s = sheets[sheets.length - 1]; if (!s) return false;
+  s.back(); return true;
+}
+
+/**
+ * onBack: får gå ett steg bakåt inne i arket, returnerar true om den gjorde det.
+ * dirty: returnerar true om det finns osparat, då frågar arket innan det stängs.
+ */
+export function sheet(content, { onClose, onBack, dirty, title } = {}) {
   const scrim = h('div.scrim');
-  const panel = h('div.sheet', { role: 'dialog' }, h('div.grab'), title ? h('h2.sheet-title', title) : null, content);
+  const grab = h('div.grab-area', h('div.grab'));
+  const heading = title ? h('h2.sheet-title', title) : null;
+  const panel = h('div.sheet', { role: 'dialog', 'aria-modal': 'true', 'aria-label': title || 'Val' }, grab, heading, content);
+  let closed = false;
   const close = () => {
-    panel.classList.remove('open'); scrim.classList.remove('open');
+    if (closed) return; closed = true;
+    sheets.splice(sheets.indexOf(self), 1);
+    if (panel.contains(document.activeElement)) document.activeElement.blur();
+    panel.style.transform = '';
+    panel.classList.remove('open'); scrim.classList.remove('open'); scrim.style.pointerEvents = 'none';
     setTimeout(() => { scrim.remove(); panel.remove(); onClose && onClose(); }, 260);
-    window.removeEventListener('popstate', close);
   };
-  scrim.onclick = close;
+  const ask = () => {
+    if (dirty && dirty()) confirmBox('Du har inte sparat. Stänga ändå?', 'Stäng utan att spara', close, { cancel: 'Fortsätt skriva' });
+    else close();
+  };
+  const self = { close, panel, back: () => { if (!(onBack && onBack())) ask(); } };
+  sheets.push(self);
+  scrim.onclick = ask;
   document.body.append(scrim, panel);
-  requestAnimationFrame(() => { scrim.classList.add('open'); panel.classList.add('open'); });
-  // Dra ned för att stänga
+  void panel.offsetWidth; // startläget måste ritas först, annars blir det ingen rörelse
+  scrim.classList.add('open'); panel.classList.add('open');
+  // Dra ned för att stänga. I ark med fält går det bara i överkanten, så att inget skrivet försvinner av misstag.
   let y0 = null;
-  panel.addEventListener('touchstart', (e) => { if (panel.scrollTop <= 0) y0 = e.touches[0].clientY; }, { passive: true });
+  panel.addEventListener('touchstart', (e) => {
+    const top = grab.contains(e.target) || (heading && heading.contains(e.target));
+    y0 = top || (!dirty && panel.scrollTop <= 0 && !e.target.closest('input,textarea,select,.keypad')) ? e.touches[0].clientY : null;
+  }, { passive: true });
   panel.addEventListener('touchmove', (e) => {
     if (y0 == null) return; const dy = e.touches[0].clientY - y0;
     if (dy > 0) panel.style.transform = `translateY(${dy}px)`;
@@ -98,41 +141,65 @@ export function sheet(content, { onClose, title } = {}) {
   panel.addEventListener('touchend', (e) => {
     if (y0 == null) return; const dy = e.changedTouches[0].clientY - y0; y0 = null;
     panel.style.transform = '';
-    if (dy > 90) close();
+    if (dy > 90) ask();
   });
-  return { close, panel };
+  panel.addEventListener('touchcancel', () => { y0 = null; panel.style.transform = ''; });
+  return self;
 }
 
-/** Meny med val (ark). items: [{label, onclick, danger}] */
+/** Meny med val (ark). items: [{label, onclick, danger}]. Valet körs direkt i trycket, det kräver iPhone för dela-menyn och tangentbordet. */
 export function menu(items, title) {
-  const s = sheet(h('div.menu', items.map((it) => h('button.menuitem', {
-    class: it.danger ? 'danger' : '', onclick: () => { s.close(); setTimeout(it.onclick, 280); },
+  const s = sheet(h('div.menu', items.filter(Boolean).map((it) => h('button.menuitem', {
+    class: it.danger ? 'danger' : '', onclick: () => { s.close(); it.onclick(); },
   }, it.icon ? icon(it.icon) : null, it.label))), { title });
 }
 
-export function confirmBox(text, okLabel, onOk, { danger = true } = {}) {
+export function confirmBox(text, okLabel, onOk, { danger = true, title, cancel = 'Avbryt' } = {}) {
   const s = sheet(h('div.confirm',
     h('p', text),
     h('div.row2',
-      h('button.btn.tonal', { onclick: () => s.close() }, 'Avbryt'),
+      h('button.btn.tonal', { onclick: () => s.close() }, cancel),
       h('button.btn', { class: danger ? 'danger' : '', onclick: () => { s.close(); onOk(); } }, okLabel)),
-  ));
+  ), { title });
 }
 
 export function promptBox(title, value, okLabel, onOk, placeholder = '') {
-  const input = h('input.field', { value: value || '', placeholder, autocapitalize: 'sentences' });
+  const input = h('input.field', { value: value || '', placeholder, 'aria-label': placeholder || title, autocapitalize: 'sentences', autocomplete: 'off', enterkeyhint: 'done' });
   const s = sheet(h('form.confirm', {
     onsubmit: (e) => { e.preventDefault(); const v = input.value.trim(); if (v) { s.close(); onOk(v); } },
   }, input, h('div.row2', h('button.btn.tonal', { type: 'button', onclick: () => s.close() }, 'Avbryt'), h('button.btn', { type: 'submit' }, okLabel))), { title });
-  setTimeout(() => input.focus(), 300);
+  // Direkt i trycket: iPhone öppnar bara tangentbordet då.
+  input.focus({ preventScroll: true });
 }
 
 let toastTimer;
-export function toast(text) {
+/** Kort meddelande. Med action blir det en knapp, t.ex. Ångra. */
+export function toast(text, action, onAction) {
   let t = document.querySelector('.toast');
-  if (!t) { t = h('div.toast'); document.body.append(t); }
-  t.textContent = text; t.classList.add('show');
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
+  if (!t) { t = h('div.toast', { role: 'status' }); document.body.append(t); }
+  const hide = () => { t.classList.remove('show', 'withaction'); };
+  t.replaceChildren(h('span.grow', text), action ? h('button.toast-btn', { onclick: () => { hide(); onAction(); } }, action) : '');
+  t.classList.toggle('withaction', !!action); t.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(hide, action ? 8000 : Math.max(2600, text.length * 60));
+}
+
+/** Sifferfält med etikett och enhet. sign = knapp för minus, som saknas på iPhones siffertangentbord. */
+export function numberField(label, suffix, value = '', { sign = false, big = false, integer = false } = {}) {
+  const input = h('input', { inputmode: integer ? 'numeric' : 'decimal', value, autocomplete: 'off', enterkeyhint: 'done' });
+  const flip = sign ? h('button.signbtn', { type: 'button', 'aria-label': 'Byt tecken', onclick: () => {
+    const v = input.value.replace(/^[±+]/, '').trim();
+    input.value = /^[-−]/.test(v) ? v.slice(1) : '-' + v;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  } }, '±') : null;
+  const el = h('div.nfield', { class: big ? 'big' : '' }, h('label.nlabel', label), h('div.ninput', flip, input, suffix ? h('span.suffix', suffix) : null));
+  input.id = 'f' + (++fieldNo); el.firstChild.htmlFor = input.id;
+  return { el, input, get v() { return input.value; }, set v(x) { input.value = x; } };
+}
+let fieldNo = 0;
+/** Textfält med etikett. */
+export function textField(label, value = '', attrs = {}, tag = 'input') {
+  const input = h(tag + '.field', { value, autocomplete: 'off', autocapitalize: 'sentences', ...attrs });
+  return { el: h('label.fgroup', h('span.flabel', label), input), input, get v() { return input.value; }, set v(x) { input.value = x; } };
 }
 
 /** Text med svart kontur (för text över spirokanalen). */

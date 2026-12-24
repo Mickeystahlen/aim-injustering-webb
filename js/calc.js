@@ -77,9 +77,12 @@ function header() {
   return { el, ductHost, result, label };
 }
 
+/** Det man har skrivit i Kalkylatorn finns kvar när man byter flik. */
+let kept = null;
 export function calculatorScreen({ presetK, presetTitle, onBack, go }) {
-  const m = new CalcModel(Units[prefs.unit] || Units.LS);
-  let active = 'K', fresh = true;
+  const unit = Units[prefs.unit] || Units.LS;
+  let active = 'K', fresh = true, m;
+  if (presetK == null && kept) { m = kept.m; active = kept.active; if (m.unit !== unit) m.toggleUnit(); } else m = new CalcModel(unit);
   if (presetK != null) { m.presetK(presetK); active = 'PRESSURE'; }
 
   const hd = header();
@@ -138,5 +141,5 @@ export function calculatorScreen({ presetK, presetTitle, onBack, go }) {
     duct.setSpeed(speedForFlow(q == null ? null : toLs(m.unit, q)));
   }
   render();
-  return { el: screen, destroy: () => duct.stop() };
+  return { el: screen, destroy: () => { duct.stop(); if (presetK == null) kept = { m, active }; } };
 }

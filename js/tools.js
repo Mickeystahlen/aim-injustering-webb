@@ -1,5 +1,6 @@
 // Fler uträkningar.
-import { h, icon, topBar } from './ui.js';
+import { h, icon, topBar, numberField } from './ui.js';
+import { back } from './nav.js';
 import { Formulas as F, Units, fromLs, toLs, parseNumber, formatNumber as f } from './math.js';
 import { prefs } from './store.js';
 
@@ -17,7 +18,7 @@ export const TOOLS = [
 export function toolsScreen({ go }) {
   return {
     el: h('div.screen',
-      topBar('Fler uträkningar', { back: () => history.back() }),
+      topBar('Fler uträkningar', { back: () => back('#/kalkylator') }),
       h('div.content.list', TOOLS.map((t, i) => h('button.card.toolcard', { style: { animationDelay: i * 35 + 'ms' }, onclick: () => go('#/verktyg/' + t.id) },
         h('div.toolicon', { style: { background: t.color } }, icon(t.icon)),
         h('div.grow', h('div.card-title', t.title), h('div.card-sub', t.desc)),
@@ -38,16 +39,12 @@ export function toolScreen({ id }) {
   });
   body.append(results);
   rerun();
-  return { el: h('div.screen', topBar(t.title, { back: () => history.back() }), body) };
+  return { el: h('div.screen', topBar(t.title, { back: () => back('#/verktyg') }), body) };
 }
 
 // ---------- hjälpare ----------
 const pos = (s) => { const v = parseNumber(s); return v != null && v > 0 ? v : null; };
-function field(label, suffix, value = '') {
-  const input = h('input', { inputmode: 'decimal', value, autocomplete: 'off', enterkeyhint: 'done' });
-  const el = h('label.nfield', h('span.nlabel', label), h('div.ninput', input, suffix ? h('span.suffix', suffix) : null));
-  return { el, input, get v() { return input.value; } };
-}
+const field = numberField;
 const row = (...els) => h('div.frow', els);
 const hint = (t) => h('p.hint', t);
 function choice(options, sel, onSel) {
@@ -169,8 +166,7 @@ function airChangesTool(root, unit, show) {
 }
 
 function heatExchangerTool(root, unit, show) {
-  const out = field('Uteluft', '°C'), sup = field('Tilluft efter värmeväxlare', '°C'), ext = field('Frånluft före värmeväxlare', '°C');
-  for (const x of [out, sup, ext]) x.input.setAttribute('inputmode', 'text');
+  const out = field('Uteluft', '°C', '', { sign: true }), sup = field('Tilluft efter värmeväxlare', '°C', '', { sign: true }), ext = field('Frånluft före värmeväxlare', '°C', '', { sign: true });
   root.append(out.el, sup.el, ext.el);
   return bind(root, () => {
     const a = parseNumber(out.v), b = parseNumber(sup.v), c = parseNumber(ext.v);
@@ -180,7 +176,7 @@ function heatExchangerTool(root, unit, show) {
 }
 
 function pitotTool(root, unit, show) {
-  const pd = field('Dynamiskt tryck', 'Pa'), temp = field('Lufttemperatur', '°C', '20');
+  const pd = field('Dynamiskt tryck', 'Pa'), temp = field('Lufttemperatur', '°C', '20', { sign: true });
   const run = () => {
     const rho = F.airDensity(parseNumber(temp.v) ?? 20); const rows = []; const p = pos(pd.v);
     if (p) {

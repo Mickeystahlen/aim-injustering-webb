@@ -1,40 +1,43 @@
 // Produktregistret: tillverkare, produkter, storlekar och inställningar med K-faktorer.
-import { h, icon, iconButton, topBar, sheet, menu, confirmBox, promptBox, toast, emptyState } from './ui.js';
+import { h, icon, iconButton, topBar, sheet, menu, confirmBox, promptBox, toast, emptyState, numberField } from './ui.js';
 import { AirMath, Units, fromLs, toLs, parseNumber, formatNumber, expand, formatPosition } from './math.js';
 import * as S from './store.js';
 import { keypad, appendKey } from './calc.js';
+import { go, replace, back, leave } from './nav.js';
+import { shareFile, dateStamp } from './share.js';
+import { fullName, isSigned, isFixed } from './table.js';
+import { suggest } from './advice.js';
 
-const collator = new Intl.Collator('sv', { numeric: true, sensitivity: 'base' });
-const byName = (a, b) => collator.compare(a.name, b.name);
+export const collator = new Intl.Collator('sv', { numeric: true, sensitivity: 'base' });
+export const byName = (a, b) => collator.compare(a.name, b.name);
 
-function initials(name) {
+export function initials(name) {
   const w = name.replace(/[^\p{L}\p{N} ]/gu, ' ').trim().split(/\s+/);
   return (w.length > 1 ? w[0][0] + w[1][0] : name.slice(0, 2)).toUpperCase();
 }
-function thumb(p, size = 44) {
+export function thumb(p, size = 44) {
   if (p.image) return h('img.thumb', { src: p.image, alt: '', style: { width: size + 'px', height: size + 'px' } });
   return h('div.thumb.noimg', { style: { width: size + 'px', height: size + 'px' } }, icon('air'));
 }
-/** "GPDF" + "GPDF-125" blir "GPDF-125", men "CDD" + "125" blir "CDD 125". */
-const fullName = (p, v) => (!v || v === p.name ? p.name : v.toLowerCase().startsWith(p.name.toLowerCase()) ? v : `${p.name} ${v}`);
-const isSigned = (p) => p.variants.some((v) => v.settings.some((s) => s.position < 0));
-
 function productRow(m, p, { showManufacturer = false, onChange } = {}) {
   const star = h('button.star', {
     'aria-label': p.favorite ? 'Ta bort favorit' : 'Gör till favorit', class: p.favorite ? 'on' : '',
     onclick: (e) => { e.stopPropagation(); S.toggleFavorite(p.id); star.classList.toggle('on', p.favorite); onChange && onChange(); },
   }, icon('star'));
   const sizes = p.variants.length;
-  return h('div.card.prow', { onclick: () => (location.hash = '#/produkt/' + p.id) },
+  return h('div.card.prow', { onclick: () => go('#/produkt/' + p.id) },
     thumb(p),
-    h('div.grow',
+    h('button.grow.rowmain',
       h('div.card-title', p.name),
       h('div.card-sub', [showManufacturer ? m.name : null, p.category || null, sizes > 1 ? `${sizes} storlekar` : null].filter(Boolean).join(' · '))),
     star);
 }
 
+/** Gemener utan mellanslag och bindestreck, så att "gpdf125" och "gpdf 125" båda hittar "GPDF-125". */
+export const normalize = (t) => t.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+export const tokensOf = (q) => q.split(/\s+/).map(normalize).filter(Boolean);
 function matches(m, p, tokens) {
-  const hay = (m.name + ' ' + p.name + ' ' + (p.category || '') + ' ' + p.variants.map((v) => v.name).join(' ')).toLowerCase();
+  const hay = [m.name, p.name, p.category || '', ...p.variants.map((v) => fullName(p, v.name))].map(normalize).join(' ');
   return tokens.every((t) => hay.includes(t));
 }
 
@@ -42,7 +45,7 @@ function matches(m, p, tokens) {
 export function productsScreen() {
   const reg = S.getRegistry();
   const list = h('div.results-list');
-  const input = h('input.search', { type: 'search', placeholder: 'Sök don, t.ex. GPDF eller 125', autocomplete: 'off', value: sessionStorage.getItem('aim-q') || '' });
+  const input = h('input.search', { type: 'search', 'aria-label': 'Sök don', enterkeyhint: 'search', autocapitalize: 'none', placeholder: 'Sök don, t.ex. GPDF eller 125', autocomplete: 'off', value: sessionStorage.getItem('aim-q') || '' });
   const searchBox = h('div.searchbox', icon('search'), input);
 
   function render() {
@@ -56,24 +59,24 @@ export function productsScreen() {
     }
     searchBox.hidden = false;
     if (q) {
-      const tokens = q.split(/\s+/);
+      const tokens = tokensOf(q);
       const found = S.allProducts().filter(({ m, p }) => matches(m, p, tokens)).sort((a, b) => byName(a.p, b.p)).slice(0, 80);
       list.append(h('div.section', found.length ? 'Träffar' : 'Inga träffar'), ...found.map(({ m, p }) => productRow(m, p, { showManufacturer: true })));
       return;
     }
     const favs = S.allProducts().filter(({ p }) => p.favorite).sort((a, b) => byName(a.p, b.p));
     if (favs.length) {
-      list.append(h('div.section', 'Favoriter'), h('div.hscroll', favs.map(({ m, p }) => h('button.favcard', { onclick: () => (location.hash = '#/produkt/' + p.id) },
+      list.append(h('div.section', 'Favoriter'), h('div.hscroll', favs.map(({ m, p }) => h('button.favcard', { onclick: () => go('#/produkt/' + p.id) },
         h('div.favimg', thumb(p, 120), h('span.favstar', icon('star'))), h('div.card-title', p.name), h('div.card-sub', m.name)))));
     }
     const recent = S.prefs.recent.map((r) => ({ r, f: S.findProduct(r.productId) })).filter((x) => x.f);
     if (recent.length) {
       list.append(h('div.section', 'Senast använda'), h('div.hscroll.chips', recent.map(({ r, f }) => h('button.chip', {
-        onclick: () => (location.hash = '#/produkt/' + f.p.id + '?v=' + encodeURIComponent(r.variant)),
+        onclick: () => go('#/produkt/' + f.p.id + '?v=' + encodeURIComponent(r.variant)),
       }, fullName(f.p, r.variant)))));
     }
     list.append(h('div.section', 'Tillverkare'));
-    [...reg.manufacturers].sort(byName).forEach((m, i) => list.append(h('button.card.mrow', { style: { animationDelay: Math.min(i, 8) * 30 + 'ms' }, onclick: () => (location.hash = '#/tillverkare/' + m.id) },
+    [...reg.manufacturers].sort(byName).forEach((m, i) => list.append(h('button.card.mrow', { style: { animationDelay: Math.min(i, 8) * 30 + 'ms' }, onclick: () => go('#/tillverkare/' + m.id) },
       h('div.avatar', initials(m.name)),
       h('div.grow', h('div.card-title', m.name), h('div.card-sub', m.products.length === 1 ? '1 produkt' : `${m.products.length} produkter`)),
       icon('right', 'chev'))));
@@ -89,7 +92,7 @@ export function productsScreen() {
         { label: 'Ny tillverkare', icon: 'plus', onclick: addManufacturer },
         { label: 'Importera från fil', icon: 'download', onclick: () => fileIn.click() },
         { label: 'Dela produktregistret', icon: 'share', onclick: exportFile },
-      ])), iconButton('gear', 'Inställningar', () => (location.hash = '#/installningar'))],
+      ])), iconButton('gear', 'Inställningar', () => go('#/installningar'))],
     }),
     // Sökrutan ligger utanför listan som ritas om, annars tappar den fokus och tangentbordet stängs.
     h('div.content.list', searchBox, list), fileIn,
@@ -108,14 +111,7 @@ export function importFile(fileIn, after) {
 }
 
 export async function exportFile() {
-  const data = JSON.stringify(S.exportRegistry());
-  const name = `AIM-produktregister-${new Date().toISOString().slice(0, 10)}.json`;
-  const file = new File([data], name, { type: 'application/json' });
-  if (navigator.canShare && navigator.canShare({ files: [file] })) {
-    try { await navigator.share({ files: [file], title: 'AIM produktregister' }); return; } catch (e) { if (e.name === 'AbortError') return; }
-  }
-  const a = h('a', { href: URL.createObjectURL(file), download: name });
-  document.body.append(a); a.click(); a.remove();
+  await shareFile(`AIM-produktregister-${dateStamp()}.json`, JSON.stringify(S.exportRegistry()), 'application/json', 'AIM produktregister');
 }
 
 // ---------- En tillverkare ----------
@@ -125,7 +121,7 @@ export function manufacturerScreen({ id }) {
   const list = h('div.content.list');
   function render() {
     list.replaceChildren();
-    if (!m.products.length) { list.append(emptyState('Inga produkter ännu', 'Lägg till den första produkten för ' + m.name + '.', 'Ny produkt', () => (location.hash = '#/ny-produkt/' + m.id))); return; }
+    if (!m.products.length) { list.append(emptyState('Inga produkter ännu', 'Lägg till den första produkten för ' + m.name + '.', 'Ny produkt', () => go('#/ny-produkt/' + m.id))); return; }
     const groups = {};
     [...m.products].sort(byName).forEach((p) => (groups[p.category || 'Övrigt'] ||= []).push(p));
     for (const cat of Object.keys(groups).sort(collator.compare)) {
@@ -134,18 +130,18 @@ export function manufacturerScreen({ id }) {
   }
   render();
   const bar = topBar(m.name, {
-    back: () => history.back(),
+    back: () => back('#/produkter'),
     actions: [iconButton('more', 'Mer', () => menu([
-      { label: 'Ny produkt', icon: 'plus', onclick: () => (location.hash = '#/ny-produkt/' + m.id) },
-      { label: 'Byt namn', onclick: () => promptBox('Byt namn', m.name, 'Spara', (n) => { m.name = n; S.save(); bar.querySelector('h1').textContent = n; }) },
-      { label: 'Ta bort tillverkare', icon: 'trash', danger: true, onclick: () => confirmBox(`Ta bort ${m.name} och alla dess ${m.products.length} produkter?`, 'Ta bort', () => { S.deleteManufacturer(m.id); history.back(); }) },
+      { label: 'Ny produkt', icon: 'plus', onclick: () => go('#/ny-produkt/' + m.id) },
+      { label: 'Byt namn', onclick: () => promptBox('Byt namn', m.name, 'Spara', (n) => { const other = S.manufacturerByName(n); if (other && other !== m) { toast('Den tillverkaren finns redan'); return; } m.name = n; S.save(); bar.querySelector('h1').textContent = n; }) },
+      { label: 'Ta bort tillverkare', icon: 'trash', danger: true, onclick: () => confirmBox(`Ta bort ${m.name} och alla dess ${m.products.length} produkter?`, 'Ta bort', () => { S.deleteManufacturer(m.id); leave(m.id, '#/produkter'); }) },
     ]))],
   });
-  return { el: h('div.screen', bar, list, h('button.fab', { onclick: () => (location.hash = '#/ny-produkt/' + m.id) }, icon('plus'), 'Ny produkt')) };
+  return { el: h('div.screen', bar, list, h('button.fab', { onclick: () => go('#/ny-produkt/' + m.id) }, icon('plus'), 'Ny produkt')) };
 }
 
 function notFound() {
-  return { el: h('div.screen', topBar('Hittades inte', { back: () => history.back() }), h('div.content', emptyState('Produkten finns inte längre', 'Den kan ha tagits bort.', 'Till Produkter', () => (location.hash = '#/produkter')))) };
+  return { el: h('div.screen', topBar('Hittades inte', { back: () => back('#/produkter') }), h('div.content', emptyState('Produkten finns inte längre', 'Den kan ha tagits bort.', 'Till Produkter', () => go('#/produkter')))) };
 }
 
 // ---------- En produkt (låst vy) ----------
@@ -172,13 +168,14 @@ export function productScreen({ id, query }) {
       content.append(h('p.hint', 'Inga inställningar inlagda ännu. Lås upp för att lägga till.'));
     } else {
       const rows = expand(v.settings, p.step);
-      const fixed = rows.length === 1 && Math.abs(rows[0].position) < 1e-9;
-      content.append(h('div.section', fixed ? 'K-faktor' : 'Inställningar · tryck för att räkna'),
+      const fixed = isFixed(rows);
+      content.append(...[h('div.section', fixed ? 'K-faktor' : 'Inställningar · tryck för att räkna'),
+        rows.length > 1 ? h('button.btn.tonal', { onclick: () => findSetting(p, v, rows, signed) }, icon('search'), 'Hitta inställning för ett flöde') : null,
         h('div.card.table', rows.map((r) => h('button.trow', { class: r.interpolated ? 'interp' : '', onclick: () => quickCalc(p, v, r, signed, fixed) },
           h('span.tpos', fixed ? (v.name || 'Fast') : formatPosition(r.position, signed)),
           h('span.tk', 'k = ' + formatNumber(r.k, 2)),
           r.interpolated ? h('span.tag', 'uträknad') : h('span.tag'),
-          icon('right', 'chev')))));
+          icon('right', 'chev'))))].filter(Boolean));
       if (rows.some((r) => r.interpolated)) content.append(h('p.hint', 'Kursiva rader är uträknade mellan tillverkarens värden.'));
     }
     if (p.note) content.append(h('div.card.note', h('div.note-title', 'Anteckning'), h('p', p.note)));
@@ -187,7 +184,7 @@ export function productScreen({ id, query }) {
   const star = iconButton('star', 'Favorit', () => { S.toggleFavorite(p.id); star.classList.toggle('on', p.favorite); }, 'star' + (p.favorite ? ' on' : ''));
   return {
     el: h('div.screen',
-      topBar(p.name, { back: () => history.back(), actions: [star, iconButton('lock', 'Lås upp för att redigera', () => (location.hash = '#/redigera/' + p.id))] }),
+      topBar(p.name, { back: () => back('#/tillverkare/' + m.id), actions: [star, iconButton('lock', 'Lås upp för att redigera', () => go('#/redigera/' + p.id))] }),
       content),
   };
 }
@@ -227,8 +224,31 @@ function quickCalc(p, v, row, signed, fixed) {
     h('div.quick-k', 'k = ' + formatNumber(k, 3)),
     h('div.tiles.two', tp.t, tq.t),
     keypad((c) => edit((cur) => appendKey(cur, c)), () => edit((cur) => cur.slice(0, -1)), () => edit(() => '')),
-    h('button.textbtn', { onclick: () => { s.close(); location.hash = `#/kalkylator?k=${k}&t=${encodeURIComponent(title)}`; } }, 'Öppna i kalkylatorn'),
+    h('button.textbtn', { onclick: () => { s.close(); go(`#/kalkylator?k=${k}&t=${encodeURIComponent(title)}`); } }, 'Öppna i kalkylatorn'),
   ), { title });
+}
+
+/** Vilken inställning ger ett visst flöde vid ett visst mättryck? */
+function findSetting(p, v, rows, signed) {
+  const unit = Units[S.prefs.unit] || Units.LS;
+  const flow = numberField('Önskat flöde', unit.label, '', { big: true }), pressure = numberField('Tryck på donet', 'Pa', '', { big: true });
+  const out = h('div.findout', { 'aria-live': 'polite' });
+  function update() {
+    const q = parseNumber(flow.v), pa = parseNumber(pressure.v);
+    out.replaceChildren();
+    if (!(q > 0) || !(pa > 0)) { out.append(h('p.hint', 'Fyll i flödet du vill ha och trycket du mäter på donet.')); return; }
+    const need = AirMath.kFactor(toLs(unit, q), pa), s = suggest(rows, need);
+    const at = (row) => formatNumber(fromLs(unit, AirMath.flow(row.k, pa)), 1) + ' ' + unit.label;
+    out.append(h('div.card.resultcard',
+      h('div.resrow', h('span', 'Närmaste inställning'), h('b', formatPosition(s.row.position, signed))),
+      h('div.resrow', h('span', `Ger vid ${formatNumber(pa, 1)} Pa`), h('b', at(s.row))),
+      h('div.resrow', h('span', 'K-faktor som behövs'), h('b', formatNumber(need, 2)))),
+    h('p.hint', s.atLimit ? 'Donet räcker inte hela vägen. Välj en annan storlek eller ett annat tryck.' : `Inställningen har K ${formatNumber(s.row.k, 2)}. Trycket ändras när donet ställs om, så mät igen efteråt.`));
+  }
+  flow.input.addEventListener('input', update); pressure.input.addEventListener('input', update);
+  update();
+  sheet(h('div.quick', h('div.row2', flow.el, pressure.el), out), { title: fullName(p, v.name) });
+  flow.input.focus({ preventScroll: true });
 }
 
 // ---------- Redigera / ny produkt ----------
@@ -236,6 +256,7 @@ export function editScreen({ id, manufacturerId }) {
   const existing = id ? S.findProduct(id) : null;
   if (id && !existing) return notFound();
   const draft = existing ? JSON.parse(JSON.stringify(existing.p)) : { id: S.uid(), name: '', category: '', step: 1, note: '', image: null, favorite: false, variants: [{ name: '', settings: [{ position: 0, k: NaN }] }] };
+  const oldNames = new Map(existing ? draft.variants.map((v) => [v, v.name]) : []);
   let mId = existing ? existing.m.id : manufacturerId;
   const reg = S.getRegistry();
   const cats = [...new Set(S.allProducts().map(({ p }) => p.category).filter(Boolean))].sort(collator.compare);
@@ -309,8 +330,10 @@ export function editScreen({ id, manufacturerId }) {
     if (variants.length === 1 && !variants[0].name) variants[0].name = n;
     const p = Object.assign(existing ? existing.p : {}, draft, { name: n, category: cat.value.trim(), step: stepV > 0 ? stepV : 1, note: note.value.trim(), variants, edited: true });
     S.saveProduct(mId, p);
+    for (const [v, old] of oldNames) if (draft.variants.includes(v) && v.name.trim() && v.name.trim() !== old) S.renameVariant(p.id, old, v.name.trim());
     toast('Sparad och låst');
-    if (existing) history.back(); else location.replace('#/produkt/' + p.id);
+    before = null;
+    if (existing) back('#/produkt/' + p.id); else replace('#/produkt/' + p.id);
   }
 
   const lbl = (t, el) => h('label.fgroup', h('span.flabel', t), el);
@@ -322,6 +345,8 @@ export function editScreen({ id, manufacturerId }) {
     h('button.btn.tonal', { type: 'button', onclick: () => { draft.variants.push({ name: '', settings: [{ position: 0, k: NaN }] }); drawVariants(); } }, icon('plus'), 'Lägg till storlek/modell'),
     lbl('Anteckning', note),
     h('button.btn.wide', { type: 'button', onclick: save }, icon('lock'), 'Spara och lås'));
-  const actions = existing ? [iconButton('trash', 'Ta bort produkt', () => confirmBox(`Ta bort ${existing.p.name}?`, 'Ta bort', () => { S.deleteProduct(existing.p.id); location.replace('#/tillverkare/' + existing.m.id); }))] : [];
-  return { el: h('div.screen', topBar(existing ? 'Redigera' : 'Ny produkt', { back: () => history.back(), actions }), form) };
+  const actions = existing ? [iconButton('trash', 'Ta bort produkt', () => confirmBox(`Ta bort ${existing.p.name}?`, 'Ta bort', () => { before = null; S.deleteProduct(existing.p.id); leave(existing.p.id, '#/tillverkare/' + existing.m.id); }))] : [];
+  const now = () => JSON.stringify([draft, name.value, cat.value, step.value, note.value, mId]);
+  let before = now(); // null = sparat eller borttaget
+  return { el: h('div.screen', topBar(existing ? 'Redigera' : 'Ny produkt', { back: () => back(existing ? '#/produkt/' + id : '#/tillverkare/' + manufacturerId), actions }), form), dirty: () => before != null && now() !== before };
 }

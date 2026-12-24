@@ -1,66 +1,117 @@
-// Lagring i telefonen: produktregistret i IndexedDB, inställningar i localStorage.
+// Lagring i telefonen: produktregistret, projekt och grenar i IndexedDB, inställningar i localStorage.
 
 const DB_NAME = 'aim-injustering';
 const SEED_VERSION = 2; // höj när de inbyggda K-faktorerna ändras
 export const FORMAT = 'aim-injustering-produktregister';
 
-let db;
+let db = null;
 let registry = { manufacturers: [] };
-const listeners = new Set();
+/** Projekt med rum och grenar med don. Se js/work.js. */
+let work = { projects: [], branches: [] };
 
 function openDb() {
   return new Promise((res, rej) => {
     const r = indexedDB.open(DB_NAME, 1);
     r.onupgradeneeded = () => r.result.createObjectStore('kv');
-    r.onsuccess = () => res(r.result);
+    r.onsuccess = () => {
+      // iOS kan stänga databasen när appen ligger i bakgrunden. Då öppnas den igen vid nästa läsning eller sparning.
+      r.result.onclose = () => { db = null; };
+      r.result.onversionchange = () => { r.result.close(); db = null; };
+      res(r.result);
+    };
     r.onerror = () => rej(r.error);
+    r.onblocked = () => rej(new Error('Databasen är upptagen'));
   });
 }
-function idbGet(key) {
-  return new Promise((res, rej) => {
-    const r = db.transaction('kv').objectStore('kv').get(key);
-    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
-  });
+/** Kör fn(objectStore) i en transaktion. Har databasen tappats öppnas den igen och det görs ett nytt försök. */
+async function withStore(mode, fn) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      if (!db) db = await openDb();
+      return await new Promise((res, rej) => {
+        const tx = db.transaction('kv', mode);
+        const req = fn(tx.objectStore('kv'));
+        tx.oncomplete = () => res(req && req.result);
+        tx.onerror = () => rej(tx.error); tx.onabort = () => rej(tx.error || new Error('Avbruten'));
+      });
+    } catch (e) {
+      try { db && db.close(); } catch { /* redan stängd */ }
+      db = null;
+      if (attempt >= 2) throw e;
+      await new Promise((r) => setTimeout(r, 60 * (attempt + 1)));
+    }
+  }
 }
-function idbPut(key, val) {
-  return new Promise((res, rej) => {
-    const tx = db.transaction('kv', 'readwrite');
-    tx.objectStore('kv').put(val, key);
-    tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error);
-  });
+const idbGet = (key) => withStore('readonly', (s) => s.get(key));
+/** Sparar flera nycklar på en gång: antingen sparas allt eller inget. */
+const idbPutAll = (obj) => withStore('readwrite', (s) => { for (const [k, v] of Object.entries(obj)) s.put(v, k); });
+
+// ---------- Sparning ----------
+let onSaveError = () => {};
+export function setSaveErrorHandler(fn) { onSaveError = fn; }
+const dirty = new Set();
+let saveTimer = null, writing = Promise.resolve();
+/** Sparar det som har ändrats nu. Sparningar sker alltid i tur och ordning. */
+export function flush() {
+  clearTimeout(saveTimer); saveTimer = null;
+  if (!dirty.size) return writing;
+  const keys = [...dirty]; dirty.clear();
+  writing = writing.then(() => idbPutAll(Object.fromEntries(keys.map((k) => [k, k === 'work' ? work : registry]))))
+    .catch((e) => { keys.forEach((k) => dirty.add(k)); onSaveError(e); });
+  return writing;
+}
+function markDirty(key, delay) { dirty.add(key); clearTimeout(saveTimer); saveTimer = setTimeout(flush, delay); }
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
+  window.addEventListener('pagehide', flush);
 }
 
 export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
 // ---------- Inställningar ----------
 const PREF_KEY = 'aim-prefs';
-const defaults = { style: 'SOFT', mode: 'SYSTEM', unit: 'LS', keepScreenOn: true, recent: [] };
-export const prefs = Object.assign({}, defaults, JSON.parse(localStorage.getItem(PREF_KEY) || '{}'));
-export function setPref(k, v) { prefs[k] = v; localStorage.setItem(PREF_KEY, JSON.stringify(prefs)); }
+const defaults = { style: 'SOFT', mode: 'SYSTEM', unit: 'LS', keepScreenOn: true, recent: [], lastBranch: null, lastBackup: null };
+function readPrefs() { try { return JSON.parse(localStorage.getItem(PREF_KEY)) || {}; } catch { return {}; } }
+export const prefs = Object.assign({}, defaults, readPrefs());
+if (!Array.isArray(prefs.recent)) prefs.recent = [];
+export function setPref(k, v) {
+  prefs[k] = v;
+  try { localStorage.setItem(PREF_KEY, JSON.stringify(prefs)); } catch (e) { onSaveError(e); }
+}
 
 // ---------- Registret ----------
 export function getRegistry() { return registry; }
-export function onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); }
-let saveTimer;
-export function save() {
-  clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => idbPut('registry', registry), 50);
-  listeners.forEach((f) => f());
-}
+export function save() { markDirty('registry', 50); }
+export function getWork() { return work; }
+/** Mätvärden sparas direkt, utan väntan. */
+export function saveWork() { markDirty('work', 0); return flush(); }
 
 export async function init() {
-  db = await openDb();
   registry = (await idbGet('registry')) || { manufacturers: [] };
+  const w = await idbGet('work');
+  work = { projects: (w && w.projects) || [], branches: (w && w.branches) || [] };
   const seeded = (await idbGet('seedVersion')) || 0;
   if (seeded < SEED_VERSION) {
     try {
       const data = await (await fetch('data/produkter.json')).json();
       importRegistry(data, { keepUserEdits: seeded > 0 });
-      await idbPut('registry', registry);
-      await idbPut('seedVersion', SEED_VERSION);
+      await flush();
+      await idbPutAll({ registry, seedVersion: SEED_VERSION });
     } catch (e) { console.warn('Kunde inte läsa inbyggda produkter', e); }
   }
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+}
+
+/** Allt som ska med i en säkerhetskopia. */
+export async function snapshot() {
+  return { registry, work, seedVersion: (await idbGet('seedVersion')) || 0, prefs: { ...prefs } };
+}
+/** Ersätter allt med innehållet i en säkerhetskopia. Sidan måste laddas om efteråt. */
+export async function replaceAll(s) {
+  dirty.clear(); clearTimeout(saveTimer); await writing;
+  await idbPutAll({ registry: s.registry, work: s.work, seedVersion: s.seedVersion });
+  registry = s.registry; work = s.work;
+  Object.assign(prefs, s.prefs); setPref('recent', prefs.recent);
 }
 
 export const findManufacturer = (id) => registry.manufacturers.find((m) => m.id === id);
@@ -99,6 +150,12 @@ export function saveProduct(manufacturerId, product) {
   const m = findManufacturer(manufacturerId);
   m.products.push(product);
   save();
+}
+/** En storlek har bytt namn: don i grenar och listan över senast använda följer med. */
+export function renameVariant(productId, from, to) {
+  for (const b of work.branches) for (const t of b.terminals) if (t.productId === productId && t.variant === from) t.variant = to;
+  setPref('recent', prefs.recent.map((r) => (r.productId === productId && r.variant === from ? { productId, variant: to } : r)));
+  markDirty('work', 0);
 }
 export function toggleFavorite(id) {
   const f = findProduct(id); if (!f) return;

@@ -6,6 +6,13 @@ const ON_BRAND = {
   seam: [244, 250, 251, 0.75], edgeTop: 'rgba(244,250,251,0.8)', edgeBottom: 'rgba(62,80,86,0.6)',
   air: [159, 240, 255], particle: [230, 252, 255],
 };
+const hex = (v) => { const n = parseInt(v.trim().slice(1), 16); return v.trim().length === 4 ? [(n >> 8 & 15) * 17, (n >> 4 & 15) * 17, (n & 15) * 17] : [n >> 16 & 255, n >> 8 & 255, n & 255]; };
+/** Färger för en kanal på ett vanligt kort: följer temat. */
+export function surfaceColors() {
+  const css = getComputedStyle(document.documentElement), on = hex(css.getPropertyValue('--on')), air = hex(css.getPropertyValue('--p'));
+  const c = (a) => rgba(on, a);
+  return { bodyTop: c(0.10), bodyTop2: c(0.09), bodyMid: c(0.04), bodyBottom2: c(0.11), bodyBottom: c(0.16), seam: [...on, 0.35], edgeTop: c(0.35), edgeBottom: c(0.45), air, particle: air };
+}
 const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
 
 function seamPath(ctx, x0, cy, r, rx, adv, back) {
@@ -77,10 +84,11 @@ function draw(ctx, w, h, sp, t, travel, c = ON_BRAND) {
 
 /**
  * Lägger en spirokanal i [host]. Vänstra delen är suddig (bakom texten), högra skarp.
+ * plain = hela kanalen skarp.
  * Returnerar { setSpeed(0..1), stop() }.
  */
-export function mountDuct(host) {
-  host.classList.add('duct');
+export function mountDuct(host, { colors = ON_BRAND, plain = false } = {}) {
+  host.classList.add('duct'); if (plain) host.classList.add('plain');
   const sharp = document.createElement('canvas');
   const soft = document.createElement('canvas');
   soft.className = 'duct-soft'; sharp.className = 'duct-sharp';
@@ -102,7 +110,8 @@ export function mountDuct(host) {
     sp += (target - sp) * Math.min(1, dt * 3.5);
     if (!reduce) { t = (t + dt) % 10000; travel = (travel + dt * sp * 260) % 100000; }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    draw(ctx, w, h, sp, t, travel);
+    draw(ctx, w, h, sp, t, travel, colors);
+    if (plain) { raf = requestAnimationFrame(frame); return; }
     sctx.setTransform(1, 0, 0, 1, 0, 0);
     sctx.clearRect(0, 0, soft.width, soft.height);
     sctx.drawImage(sharp, 0, 0);
