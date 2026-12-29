@@ -1,0 +1,12 @@
+# Filer som inte ska publiceras på injustering.stahlen.se
+.git
+.github
+.gitignore
+.assetsignore
+.nojekyll
+.wrangler
+node_modules
+README.md
+package.json
+test
+wrangler.jsonc

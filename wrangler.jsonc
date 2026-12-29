@@ -1,0 +1,10 @@
+{
+  // Inställningar för Cloudflare (injustering.stahlen.se). Bara vanliga filer, ingen kod körs på servern.
+  // "name" ska vara samma som projektets namn i Cloudflare.
+  "$schema": "https://unpkg.com/wrangler/config-schema.json",
+  "name": "aim-injustering-webb",
+  "compatibility_date": "2026-12-28",
+  "assets": {
+    "directory": "."
+  }
+}
