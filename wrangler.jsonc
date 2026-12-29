@@ -4,6 +4,8 @@
   "$schema": "https://unpkg.com/wrangler/config-schema.json",
   "name": "aim-injustering-webb",
   "compatibility_date": "2026-12-28",
+  // Märker varje publicerad version så att webbläsare som sparat appen hämtar den nya.
+  "build": { "command": "node tools/stampla.mjs" },
   "assets": {
     "directory": "."
   }
