@@ -9,4 +9,5 @@ Webbversion av AIM Injustering för iPhone. Ingen byggprocess: filerna i repot �
 - `data/produkter.json` är de inbyggda K-faktorerna. Höj `SEED_VERSION` i `js/store.js` när de ändras.
 - Ny version: höj `VERSION` i `js/version.js` och `CACHE` i `sw.js` till samma nummer.
 - Körs på Cloudflare Workers med vanliga filer. Inställningarna finns i `wrangler.jsonc`, och `.assetsignore` listar det som inte publiceras. När projektet är kopplat i Cloudflare publiceras varje ändring på `main` automatiskt. `tools/stampla.mjs` märker då cachen så att alla får den nya versionen.
+- Reglerna för hur Claude ska arbeta i repot står i `CLAUDE.md`.
 - Test: `npm test`. Prova lokalt: `python3 -m http.server`.
