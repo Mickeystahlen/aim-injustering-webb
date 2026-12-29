@@ -17,3 +17,23 @@ test('formler', () => {
   assert.ok(Math.abs(F.airDensity(20) - 1.204) < 1e-3); assert.equal(F.sfp(1.5, 1000), 1.5);
   assert.equal(F.standardDiameterAtLeast(F.diameterFor(100, 3)), 250);
 });
+// Samma värden kontrolleras i Android-appen (FormulasTest.kt).
+const near = (a, b, tol) => assert.ok(Math.abs(a - b) <= tol, `${a} ≠ ${b}`);
+test('tryckfall i rak kanal', () => {
+  near(F.roundFrictionLoss(800, 500), 0.371, 5e-4); near(F.roundFrictionLoss(50, 160), 0.613, 5e-4); near(F.roundFrictionLoss(1000, 400), 1.714, 5e-4);
+  near(F.hydraulicDiameter(250, 200), 222.22, 0.01); near(F.frictionFactor(1000, 0.001), 0.064, 1e-12);
+});
+test('dimension efter tryckfall och hastighet', () => {
+  const d = F.diameterForFriction(800, 1);
+  near(F.roundFrictionLoss(800, d), 1, 1e-6); assert.equal(F.standardDiameterAtLeast(d), 500);
+  assert.equal(F.standardDiameterAtLeast(F.diameterForFriction(400, 1)), 400); // Ø 315 ger 1,01 Pa/m
+  assert.equal(F.rectHeightStepForVelocity(400, 4, 400), 250); assert.equal(F.rectHeightStepForVelocity(400, 4, 390), 300);
+  assert.equal(F.rectHeightStepForVelocity(5000, 2, 100), null);
+  const h = F.rectHeightStepForFriction(400, 1, 400);
+  assert.ok(F.rectFrictionLoss(400, 400, h) <= 1 && F.rectFrictionLoss(400, 400, h - 50) > 1);
+});
+test('omvända beräkningar och flera mätpunkter', () => {
+  assert.equal(F.flowForNewPressure(10, 25, 100), 20); assert.equal(F.fanRatioForPressure(100, 400), 2);
+  assert.equal(F.heatExchangerExhaustEfficiency(0, 20, 5), 0.75);
+  assert.deepEqual(F.velocitiesFromDynamicPressures([60, 240, -3], 1.2).map((v) => +v.toFixed(6)), [10, 20, 0]);
+});
