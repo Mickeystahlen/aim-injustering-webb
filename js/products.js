@@ -7,6 +7,7 @@ import { go, replace, back, leave } from './nav.js';
 import { shareFile, dateStamp } from './share.js';
 import { fullName, isSigned, isFixed } from './table.js';
 import { suggest } from './advice.js';
+import { imageOf, builtInImage, logoOf } from './images.js';
 
 export const collator = new Intl.Collator('sv', { numeric: true, sensitivity: 'base' });
 export const byName = (a, b) => collator.compare(a.name, b.name);
@@ -15,9 +16,15 @@ export function initials(name) {
   const w = name.replace(/[^\p{L}\p{N} ]/gu, ' ').trim().split(/\s+/);
   return (w.length > 1 ? w[0][0] + w[1][0] : name.slice(0, 2)).toUpperCase();
 }
-export function thumb(p, size = 44) {
-  if (p.image) return h('img.thumb', { src: p.image, alt: '', style: { width: size + 'px', height: size + 'px' } });
+export function thumb(m, p, size = 44) {
+  const src = imageOf(m, p);
+  if (src) return h('img.thumb', { src, alt: '', decoding: 'async', style: { width: size + 'px', height: size + 'px' } });
   return h('div.thumb.noimg', { style: { width: size + 'px', height: size + 'px' } }, icon('air'));
+}
+/** Tillverkarens logga, eller initialer i en lika bred ruta så att namnen hamnar i linje. */
+export function brandTile(m) {
+  const src = logoOf(m);
+  return src ? h('div.avatar.brand.logo', h('img', { src, alt: '' })) : h('div.avatar.brand', initials(m.name));
 }
 function productRow(m, p, { showManufacturer = false, onChange } = {}) {
   const star = h('button.star', {
@@ -26,7 +33,7 @@ function productRow(m, p, { showManufacturer = false, onChange } = {}) {
   }, icon('star'));
   const sizes = p.variants.length;
   return h('div.card.prow', { onclick: () => go('#/produkt/' + p.id) },
-    thumb(p),
+    thumb(m, p),
     h('button.grow.rowmain',
       h('div.card-title', p.name),
       h('div.card-sub', [showManufacturer ? m.name : null, p.category || null, sizes > 1 ? `${sizes} storlekar` : null].filter(Boolean).join(' · '))),
@@ -67,7 +74,7 @@ export function productsScreen() {
     const favs = S.allProducts().filter(({ p }) => p.favorite).sort((a, b) => byName(a.p, b.p));
     if (favs.length) {
       list.append(h('div.section', 'Favoriter'), h('div.hscroll', favs.map(({ m, p }) => h('button.favcard', { onclick: () => go('#/produkt/' + p.id) },
-        h('div.favimg', thumb(p, 120), h('span.favstar', icon('star'))), h('div.card-title', p.name), h('div.card-sub', m.name)))));
+        h('div.favimg', thumb(m, p, 120), h('span.favstar', icon('star'))), h('div.card-title', p.name), h('div.card-sub', m.name)))));
     }
     const recent = S.prefs.recent.map((r) => ({ r, f: S.findProduct(r.productId) })).filter((x) => x.f);
     if (recent.length) {
@@ -77,7 +84,7 @@ export function productsScreen() {
     }
     list.append(h('div.section', 'Tillverkare'));
     [...reg.manufacturers].sort(byName).forEach((m, i) => list.append(h('button.card.mrow', { style: { animationDelay: Math.min(i, 8) * 30 + 'ms' }, onclick: () => go('#/tillverkare/' + m.id) },
-      h('div.avatar', initials(m.name)),
+      brandTile(m),
       h('div.grow', h('div.card-title', m.name), h('div.card-sub', m.products.length === 1 ? '1 produkt' : `${m.products.length} produkter`)),
       icon('right', 'chev'))));
   }
@@ -122,6 +129,7 @@ export function manufacturerScreen({ id }) {
   function render() {
     list.replaceChildren();
     if (!m.products.length) { list.append(emptyState('Inga produkter ännu', 'Lägg till den första produkten för ' + m.name + '.', 'Ny produkt', () => go('#/ny-produkt/' + m.id))); return; }
+    if (logoOf(m)) list.append(h('div.brandhead', h('img', { src: logoOf(m), alt: '' })));
     const groups = {};
     [...m.products].sort(byName).forEach((p) => (groups[p.category || 'Övrigt'] ||= []).push(p));
     for (const cat of Object.keys(groups).sort(collator.compare)) {
@@ -155,7 +163,7 @@ export function productScreen({ id, query }) {
 
   function render() {
     content.replaceChildren();
-    const head = h('div.phead', p.image ? h('img.pimg', { src: p.image, alt: '' }) : null,
+    const head = h('div.phead', imageOf(m, p) ? h('img.pimg', { src: imageOf(m, p), alt: '' }) : null,
       h('div.grow', h('div.card-sub', [m.name, p.category].filter(Boolean).join(' · '))));
     content.append(head);
     if (p.variants.length > 1) {
@@ -278,9 +286,10 @@ export function editScreen({ id, manufacturerId }) {
   const imgBox = h('div.imgbox');
   const camIn = h('input', { type: 'file', accept: 'image/*', hidden: true, onchange: () => loadImage(camIn) });
   function drawImg() {
-    imgBox.replaceChildren(draft.image ? h('img.pimg', { src: draft.image }) : h('div.thumb.noimg.big', icon('camera')),
-      h('div.imgbtns', h('button.btn.tonal', { type: 'button', onclick: () => camIn.click() }, icon('camera'), draft.image ? 'Byt bild' : 'Lägg till bild'),
-        draft.image ? h('button.btn.tonal', { type: 'button', onclick: () => { draft.image = null; drawImg(); } }, 'Ta bort bild') : null));
+    const own = draft.image, src = own || (existing && builtInImage(existing.m.name, existing.p.name));
+    imgBox.replaceChildren(src ? h('img.pimg', { src, alt: '' }) : h('div.thumb.noimg.big', icon('camera')),
+      h('div.imgbtns', h('button.btn.tonal', { type: 'button', onclick: () => camIn.click() }, icon('camera'), src ? 'Byt bild' : 'Lägg till bild'),
+        own ? h('button.btn.tonal', { type: 'button', onclick: () => { draft.image = null; drawImg(); } }, 'Ta bort bild') : null));
   }
   function loadImage(input) {
     const file = input.files[0]; input.value = ''; if (!file) return;

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { branchCsv, protocolCsv } from '../js/csv.js';
 import { checkBackup, BACKUP_FORMAT } from '../js/backup-format.js';
+import { ALL_FILES, builtInImage, imageOf } from '../js/images.js';
 import { Units } from '../js/math.js';
 
 const t = (o) => ({ id: 'a', name: '', design: 10, measured: null, done: false, k: null, pressure: null, setting: null, note: '', productId: null, readings: [], ...o });
@@ -34,4 +35,16 @@ test('alla js-filer finns i service workerns lista och versionerna stämmer', ()
   for (const f of readdirSync(new URL('js', root))) assert.ok(sw.includes(`'${f.replace('.js', '')}'`), f);
   const v = readFileSync(new URL('js/version.js', root), 'utf8').match(/'(.+)'/)[1];
   assert.ok(sw.includes(`aim-injustering-${v}'`));
+});
+test('inbyggda bilder: varje fil finns, ligger i sw.js och hör till en produkt', () => {
+  const root = new URL('..', import.meta.url);
+  const FILES = new Function('self', readFileSync(new URL('sw.js', root), 'utf8') + ';return FILES')({ addEventListener() {} });
+  const onDisk = readdirSync(new URL('bilder', root)).flatMap((d) => readdirSync(new URL(`bilder/${d}`, root)).map((f) => `bilder/${d}/${f}`));
+  assert.deepEqual([...ALL_FILES].sort(), onDisk.sort());
+  assert.deepEqual(FILES.filter((f) => f.startsWith('bilder/')).sort(), onDisk);
+  const fg = JSON.parse(readFileSync(new URL('data/produkter.json', root), 'utf8')).manufacturers.find((m) => m.name === 'FläktGroup');
+  const used = new Set(fg.products.map((p) => builtInImage(fg.name, p.name)).filter(Boolean));
+  assert.equal(used.size, onDisk.length - 1); // alla utom loggan
+  assert.equal(builtInImage('Annan', 'GPDF'), null);
+  assert.equal(imageOf({ name: 'FläktGroup' }, { name: 'GPDF', image: 'data:egen' }), 'data:egen');
 });

@@ -10,7 +10,7 @@ const filer = (p) => (statSync(new URL(p, root)).isDirectory() ? readdirSync(new
 if (!process.env.WORKERS_CI) console.log('Ingen stämpling: körs inte hos Cloudflare.');
 else {
   const h = createHash('sha256');
-  for (const f of ['index.html', 'manifest.webmanifest', 'sw.js', 'css', 'data', 'icons', 'js'].flatMap(filer)) h.update(f).update(readFileSync(new URL(f, root)));
+  for (const f of ['index.html', 'manifest.webmanifest', 'sw.js', 'bilder', 'css', 'data', 'icons', 'js'].flatMap(filer)) h.update(f).update(readFileSync(new URL(f, root)));
   const sw = readFileSync(new URL('sw.js', root), 'utf8'), tag = h.digest('hex').slice(0, 10);
   const ny = sw.replace(/(const CACHE = 'aim-injustering-[\d.]+)'/, `$1-${tag}'`);
   if (ny === sw && !/-[0-9a-f]{10}'/.test(sw)) throw new Error('Hittar inte CACHE i sw.js');
