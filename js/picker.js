@@ -2,7 +2,7 @@
 import { h, icon, iconButton, sheet, emptyState } from './ui.js';
 import { formatNumber } from './math.js';
 import * as S from './store.js';
-import { byName, initials, thumb, normalize, tokensOf } from './products.js';
+import { byName, brandTile, thumb, normalize, tokensOf } from './products.js';
 import { fullName, productTable, isFixed } from './table.js';
 
 let index = null, indexOf = null;
@@ -36,13 +36,13 @@ export function openPicker(onPicked) {
   function up() { if (trail.length < 2) return false; trail.pop(); trail[trail.length - 1](); return true; }
   const row = (lead, t, st, onclick, extra) => h('button.pickrow', { onclick }, lead, h('div.grow', h('div.card-title', t), st ? h('div.card-sub', st) : null), extra || icon('right', 'chev'));
 
-  const productRow = ({ m, p }, withM) => row(thumb(p, 40), p.name, [withM ? m.name : null, p.category].filter(Boolean).join(' · '), () => openProduct(m, p), p.favorite ? h('span.star.on', icon('star')) : null);
+  const productRow = ({ m, p }, withM) => row(thumb(m, p, 40), p.name, [withM ? m.name : null, p.category].filter(Boolean).join(' · '), () => openProduct(m, p), p.favorite ? h('span.star.on', icon('star')) : null);
   function home() {
     const q = input.value.trim();
     if (q) {
       const r = search(q);
       return show('Välj produkt', 'Sök, eller välj bland favoriter och tillverkare', true, r.length
-        ? r.map(({ m, p, v }) => row(thumb(p, 40), fullName(p, v.name), [m.name, p.category].filter(Boolean).join(' · '), () => step(() => settings(m, p, v)), p.favorite ? h('span.star.on', icon('star')) : null))
+        ? r.map(({ m, p, v }) => row(thumb(m, p, 40), fullName(p, v.name), [m.name, p.category].filter(Boolean).join(' · '), () => step(() => settings(m, p, v)), p.favorite ? h('span.star.on', icon('star')) : null))
         : [emptyState('Inget hittades', 'Prova med färre ord, t.ex. bara produktnamnet.')]);
     }
     const all = S.allProducts(), favs = all.filter(({ p }) => p.favorite).sort((a, b) => byName(a.p, b.p));
@@ -51,7 +51,7 @@ export function openPicker(onPicked) {
       ...(favs.length ? [h('div.section', 'Favoriter'), ...favs.map((x) => productRow(x, true))] : []),
       ...(recent.length ? [h('div.section', 'Senast använda'), h('div.hscroll.chips', recent.map(({ r, f }) => h('button.chip', { onclick: () => step(() => settings(f.m, f.p, f.p.variants.find((v) => v.name === r.variant))) }, fullName(f.p, r.variant))))] : []),
       ...(S.getRegistry().manufacturers.length ? [h('div.section', 'Tillverkare')] : [emptyState('Inga produkter ännu', 'Lägg till tillverkare och produkter under fliken Produkter.')]),
-      ...[...S.getRegistry().manufacturers].sort(byName).map((m) => row(h('div.avatar', initials(m.name)), m.name, m.products.length === 1 ? '1 produkt' : `${m.products.length} produkter`, () => step(() => show(m.name, 'Välj produkt', false, [...m.products].sort(byName).map((p) => productRow({ m, p }, false)))))),
+      ...[...S.getRegistry().manufacturers].sort(byName).map((m) => row(brandTile(m), m.name, m.products.length === 1 ? '1 produkt' : `${m.products.length} produkter`, () => step(() => show(m.name, 'Välj produkt', false, [...m.products].sort(byName).map((p) => productRow({ m, p }, false)))))),
     ]);
   }
   function openProduct(m, p) {

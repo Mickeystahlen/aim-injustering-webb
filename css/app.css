@@ -107,6 +107,12 @@ h1{font-size:22px;line-height:1.2;font-weight:650;margin:0;white-space:nowrap;ov
 .toolicon,.avatar,.thumb{width:46px;height:46px;border-radius:calc(14px*var(--r));display:grid;place-items:center;flex:none;object-fit:cover}
 .toolicon{color:#fff}
 .avatar{background:var(--pc);color:var(--onpc);font-weight:700}
+.avatar.brand{width:84px}
+.avatar.logo{background:#fff;box-shadow:inset 0 0 0 1px var(--olv)}
+.avatar.logo img{width:70px;display:block}
+.brandhead{background:#fff;border-radius:calc(18px*var(--r));box-shadow:inset 0 0 0 1px var(--olv);padding:18px;display:grid;place-items:center}
+.brandhead img{width:min(200px,60%);display:block}
+img.thumb,.pimg{background:#fff}
 .noimg{background:var(--chh);color:var(--onv)}
 .noimg.big{width:96px;height:96px}
 .star{width:44px;height:44px;display:grid;place-items:center;color:var(--ol);flex:none}
