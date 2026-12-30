@@ -40,6 +40,8 @@ button{border:0;background:none;padding:0;cursor:pointer;touch-action:manipulati
 .titles{flex:1;min-width:0}
 h1{font-size:22px;line-height:1.2;font-weight:650;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sub{font-size:13px;color:var(--onv);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.calcswitch{margin-right:4px}.calcswitch button{white-space:nowrap;min-height:40px}.calcswitch button:first-child{flex:.8}
 .actions{display:flex}
 .iconbtn{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;flex:none}
 .iconbtn:active{background:var(--chh)}
@@ -87,7 +89,7 @@ h1{font-size:22px;line-height:1.2;font-weight:650;margin:0;white-space:nowrap;ov
 .tile-value{font-size:27px;line-height:1.2;font-weight:650;font-variant-numeric:tabular-nums;white-space:nowrap;zoom:var(--ns)}
 .tile-value.novalue{opacity:.35}
 .tile-sub{font-size:11.5px;opacity:.75;white-space:nowrap}
-.pills{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.pills{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
 .pill{height:44px;border-radius:22px;background:var(--chh);font-size:14px;font-weight:600}
 .error{color:var(--err);font-size:14px}
 .error:empty{display:none}

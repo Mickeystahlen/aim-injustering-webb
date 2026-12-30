@@ -3,8 +3,7 @@ import { h, icon, iconButton, topBar, sheet, menu, confirmBox, promptBox, toast,
 import { AirMath, Units, fromLs, toLs, parseNumber, formatNumber, expand, formatPosition } from './math.js';
 import * as S from './store.js';
 import { keypad, appendKey } from './calc.js';
-import { go, replace, back, leave } from './nav.js';
-import { shareFile, dateStamp } from './share.js';
+import { go, back, leave } from './nav.js';
 import { fullName, isSigned, isFixed } from './table.js';
 import { suggest } from './advice.js';
 import { imageOf, builtInImage, logoOf } from './images.js';
@@ -61,7 +60,7 @@ export function productsScreen() {
     list.replaceChildren();
     if (!reg.manufacturers.length) {
       searchBox.hidden = true;
-      list.append(emptyState('Bygg upp ditt produktregister', 'Lägg till en tillverkare och sedan produkter med inställningar och K-faktorer, eller importera en fil.', 'Lägg till tillverkare', addManufacturer));
+      list.append(emptyState('Inga produkter', 'De inbyggda produkterna kunde inte läsas in. Stäng appen helt och öppna den igen när telefonen har nät.'));
       return;
     }
     searchBox.hidden = false;
@@ -88,37 +87,16 @@ export function productsScreen() {
       h('div.grow', h('div.card-title', m.name), h('div.card-sub', m.products.length === 1 ? '1 produkt' : `${m.products.length} produkter`)),
       icon('right', 'chev'))));
   }
-  function addManufacturer() { promptBox('Ny tillverkare', '', 'Lägg till', (n) => { if (S.manufacturerByName(n)) toast('Den tillverkaren finns redan'); else S.addManufacturer(n); render(); }, 'Namn'); }
   input.addEventListener('input', render);
   render();
 
-  const fileIn = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: () => importFile(fileIn, render) });
   const el = h('div.screen',
     topBar('Produkter', {
-      actions: [iconButton('more', 'Mer', () => menu([
-        { label: 'Ny tillverkare', icon: 'plus', onclick: addManufacturer },
-        { label: 'Importera från fil', icon: 'download', onclick: () => fileIn.click() },
-        { label: 'Dela produktregistret', icon: 'share', onclick: exportFile },
-      ])), iconButton('gear', 'Inställningar', () => go('#/installningar'))],
+      actions: [iconButton('gear', 'Inställningar', () => go('#/installningar'))],
     }),
     // Sökrutan ligger utanför listan som ritas om, annars tappar den fokus och tangentbordet stängs.
-    h('div.content.list', searchBox, list), fileIn,
-    h('button.fab', { onclick: addManufacturer }, icon('plus'), 'Ny tillverkare'));
+    h('div.content.list', searchBox, list));
   return { el };
-}
-
-export function importFile(fileIn, after) {
-  const file = fileIn.files[0]; fileIn.value = '';
-  if (!file) return;
-  file.text().then((t) => {
-    const r = S.importRegistry(JSON.parse(t));
-    toast(`Klart: ${r.created} nya och ${r.updated} uppdaterade produkter`);
-    after && after();
-  }).catch((e) => toast(e.message && e.message.startsWith('Filen') ? e.message : 'Filen är inte ett produktregister från AIM Injustering'));
-}
-
-export async function exportFile() {
-  await shareFile(`AIM-produktregister-${dateStamp()}.json`, JSON.stringify(S.exportRegistry()), 'application/json', 'AIM produktregister');
 }
 
 // ---------- En tillverkare ----------
@@ -128,7 +106,7 @@ export function manufacturerScreen({ id }) {
   const list = h('div.content.list');
   function render() {
     list.replaceChildren();
-    if (!m.products.length) { list.append(emptyState('Inga produkter ännu', 'Lägg till den första produkten för ' + m.name + '.', 'Ny produkt', () => go('#/ny-produkt/' + m.id))); return; }
+    if (!m.products.length) { list.append(emptyState('Inga produkter', 'Det finns inga produkter från ' + m.name + '.')); return; }
     if (logoOf(m)) list.append(h('div.brandhead', h('img', { src: logoOf(m), alt: '' })));
     const groups = {};
     [...m.products].sort(byName).forEach((p) => (groups[p.category || 'Övrigt'] ||= []).push(p));
@@ -140,12 +118,11 @@ export function manufacturerScreen({ id }) {
   const bar = topBar(m.name, {
     back: () => back('#/produkter'),
     actions: [iconButton('more', 'Mer', () => menu([
-      { label: 'Ny produkt', icon: 'plus', onclick: () => go('#/ny-produkt/' + m.id) },
       { label: 'Byt namn', onclick: () => promptBox('Byt namn', m.name, 'Spara', (n) => { const other = S.manufacturerByName(n); if (other && other !== m) { toast('Den tillverkaren finns redan'); return; } m.name = n; S.save(); bar.querySelector('h1').textContent = n; }) },
       { label: 'Ta bort tillverkare', icon: 'trash', danger: true, onclick: () => confirmBox(`Ta bort ${m.name} och alla dess ${m.products.length} produkter?`, 'Ta bort', () => { S.deleteManufacturer(m.id); leave(m.id, '#/produkter'); }) },
     ]))],
   });
-  return { el: h('div.screen', bar, list, h('button.fab', { onclick: () => go('#/ny-produkt/' + m.id) }, icon('plus'), 'Ny produkt')) };
+  return { el: h('div.screen', bar, list) };
 }
 
 function notFound() {
@@ -259,26 +236,19 @@ function findSetting(p, v, rows, signed) {
   flow.input.focus({ preventScroll: true });
 }
 
-// ---------- Redigera / ny produkt ----------
-export function editScreen({ id, manufacturerId }) {
-  const existing = id ? S.findProduct(id) : null;
-  if (id && !existing) return notFound();
-  const draft = existing ? JSON.parse(JSON.stringify(existing.p)) : { id: S.uid(), name: '', category: '', step: 1, note: '', image: null, favorite: false, variants: [{ name: '', settings: [{ position: 0, k: NaN }] }] };
-  const oldNames = new Map(existing ? draft.variants.map((v) => [v, v.name]) : []);
-  let mId = existing ? existing.m.id : manufacturerId;
+// ---------- Redigera ----------
+export function editScreen({ id }) {
+  const existing = S.findProduct(id);
+  if (!existing) return notFound();
+  const draft = JSON.parse(JSON.stringify(existing.p));
+  const oldNames = new Map(draft.variants.map((v) => [v, v.name]));
+  let mId = existing.m.id;
   const reg = S.getRegistry();
   const cats = [...new Set(S.allProducts().map(({ p }) => p.category).filter(Boolean))].sort(collator.compare);
 
   const name = h('input.field', { value: draft.name, placeholder: 'T.ex. GPDF', autocapitalize: 'characters' });
-  const mSel = h('select.field', [...reg.manufacturers].sort(byName).map((m) => h('option', { value: m.id, selected: m.id === mId }, m.name)), h('option', { value: '__new' }, 'Ny tillverkare …'));
-  mSel.onchange = () => {
-    if (mSel.value !== '__new') { mId = mSel.value; return; }
-    promptBox('Ny tillverkare', '', 'Lägg till', (n) => {
-      const m = S.manufacturerByName(n) || S.addManufacturer(n);
-      mId = m.id; mSel.prepend(h('option', { value: m.id }, m.name)); mSel.value = m.id;
-    });
-    mSel.value = mId || '';
-  };
+  const mSel = h('select.field', [...reg.manufacturers].sort(byName).map((m) => h('option', { value: m.id, selected: m.id === mId }, m.name)));
+  mSel.onchange = () => { mId = mSel.value; };
   const cat = h('input.field', { value: draft.category, placeholder: 'T.ex. Tilluftsdon', list: 'cats' });
   const catList = h('datalist#cats', cats.map((c) => h('option', { value: c })));
   const step = h('input.field', { value: formatNumber(draft.step, 3), inputmode: 'decimal' });
@@ -286,7 +256,7 @@ export function editScreen({ id, manufacturerId }) {
   const imgBox = h('div.imgbox');
   const camIn = h('input', { type: 'file', accept: 'image/*', hidden: true, onchange: () => loadImage(camIn) });
   function drawImg() {
-    const own = draft.image, src = own || (existing && builtInImage(existing.m.name, existing.p.name));
+    const own = draft.image, src = own || builtInImage(existing.m.name, existing.p.name);
     imgBox.replaceChildren(src ? h('img.pimg', { src, alt: '' }) : h('div.thumb.noimg.big', icon('camera')),
       h('div.imgbtns', h('button.btn.tonal', { type: 'button', onclick: () => camIn.click() }, icon('camera'), src ? 'Byt bild' : 'Lägg till bild'),
         own ? h('button.btn.tonal', { type: 'button', onclick: () => { draft.image = null; drawImg(); } }, 'Ta bort bild') : null));
@@ -337,12 +307,12 @@ export function editScreen({ id, manufacturerId }) {
     const variants = draft.variants.map((v) => ({ name: v.name.trim(), settings: v.settings.filter((s) => Number.isFinite(s.position) && Number.isFinite(s.k) && s.k > 0) }))
       .filter((v) => v.name || v.settings.length);
     if (variants.length === 1 && !variants[0].name) variants[0].name = n;
-    const p = Object.assign(existing ? existing.p : {}, draft, { name: n, category: cat.value.trim(), step: stepV > 0 ? stepV : 1, note: note.value.trim(), variants, edited: true });
+    const p = Object.assign(existing.p, draft, { name: n, category: cat.value.trim(), step: stepV > 0 ? stepV : 1, note: note.value.trim(), variants, edited: true });
     S.saveProduct(mId, p);
     for (const [v, old] of oldNames) if (draft.variants.includes(v) && v.name.trim() && v.name.trim() !== old) S.renameVariant(p.id, old, v.name.trim());
     toast('Sparad och låst');
     before = null;
-    if (existing) back('#/produkt/' + p.id); else replace('#/produkt/' + p.id);
+    back('#/produkt/' + p.id);
   }
 
   const lbl = (t, el) => h('label.fgroup', h('span.flabel', t), el);
@@ -354,8 +324,8 @@ export function editScreen({ id, manufacturerId }) {
     h('button.btn.tonal', { type: 'button', onclick: () => { draft.variants.push({ name: '', settings: [{ position: 0, k: NaN }] }); drawVariants(); } }, icon('plus'), 'Lägg till storlek/modell'),
     lbl('Anteckning', note),
     h('button.btn.wide', { type: 'button', onclick: save }, icon('lock'), 'Spara och lås'));
-  const actions = existing ? [iconButton('trash', 'Ta bort produkt', () => confirmBox(`Ta bort ${existing.p.name}?`, 'Ta bort', () => { before = null; S.deleteProduct(existing.p.id); leave(existing.p.id, '#/tillverkare/' + existing.m.id); }))] : [];
+  const actions = [iconButton('trash', 'Ta bort produkt', () => confirmBox(`Ta bort ${existing.p.name}?`, 'Ta bort', () => { before = null; S.deleteProduct(existing.p.id); leave(existing.p.id, '#/tillverkare/' + existing.m.id); }))];
   const now = () => JSON.stringify([draft, name.value, cat.value, step.value, note.value, mId]);
   let before = now(); // null = sparat eller borttaget
-  return { el: h('div.screen', topBar(existing ? 'Redigera' : 'Ny produkt', { back: () => back(existing ? '#/produkt/' + id : '#/tillverkare/' + manufacturerId), actions }), form), dirty: () => before != null && now() !== before };
+  return { el: h('div.screen', topBar('Redigera', { back: () => back('#/produkt/' + id), actions }), form), dirty: () => before != null && now() !== before };
 }

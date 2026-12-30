@@ -29,7 +29,7 @@ const terminal = (t) => ({
 
 /** Ger { registry, work, seedVersion, prefs, exportedAt } eller kastar ett fel med text att visa. */
 export function checkBackup(j) {
-  if (j && j.format === 'aim-injustering-produktregister') fail('Det här är ett produktregister, ingen säkerhetskopia. Läs in det med Importera under Produktregistret.');
+  if (j && j.format === 'aim-injustering-produktregister') fail('Det här är ett produktregister, ingen säkerhetskopia.');
   if (!j || j.format !== BACKUP_FORMAT) fail();
   if (!(j.version <= BACKUP_VERSION)) fail('Säkerhetskopian är från en nyare version av appen. Uppdatera appen först.');
   const w = obj(j.work), p = j.prefs && typeof j.prefs === 'object' ? j.prefs : {};

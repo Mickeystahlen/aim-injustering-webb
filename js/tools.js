@@ -1,6 +1,6 @@
 // Fler uträkningar.
-import { h, icon, topBar, numberField } from './ui.js';
-import { back } from './nav.js';
+import { h, icon, iconButton, topBar, numberField } from './ui.js';
+import { back, goTab } from './nav.js';
 import { AirMath, STANDARD_DENSITY, Formulas as F, Units, fromLs, toLs, parseNumber, formatNumber as f } from './math.js';
 import { prefs } from './store.js';
 
@@ -15,10 +15,16 @@ export const TOOLS = [
   { id: 'sfp', title: 'SFP', desc: 'Fläkteffekt delat med flöde', icon: 'bolt', color: '#9C7A12', build: sfpTool },
 ];
 
+/** Växeln högst upp: Kalkylator eller Fler uträkningar. on = den som visas. */
+export function calcSwitch(on) {
+  return h('nav.seg.calcswitch', { 'aria-label': 'Välj uträkning' }, [['#/kalkylator', 'Kalkylator'], ['#/verktyg', 'Fler uträkningar']].map(([hash, label], i) =>
+    h('button', { type: 'button', class: i === on ? 'on' : '', 'aria-current': i === on ? 'page' : null, onclick: () => goTab(hash) }, label)));
+}
+
 export function toolsScreen({ go }) {
   return {
     el: h('div.screen',
-      topBar('Fler uträkningar', { back: () => back('#/kalkylator') }),
+      topBar('Fler uträkningar', { titleEl: calcSwitch(1), actions: [iconButton('gear', 'Inställningar', () => go('#/installningar'))] }),
       h('div.content.list', TOOLS.map((t, i) => h('button.card.toolcard', { style: { animationDelay: i * 35 + 'ms' }, onclick: () => go('#/verktyg/' + t.id) },
         h('div.toolicon', { style: { background: t.color } }, icon(t.icon)),
         h('div.grow', h('div.card-title', t.title), h('div.card-sub', t.desc)),

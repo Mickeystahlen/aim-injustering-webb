@@ -50,7 +50,7 @@ export function openPicker(onPicked) {
     show('Välj produkt', 'Sök, eller välj bland favoriter och tillverkare', true, [
       ...(favs.length ? [h('div.section', 'Favoriter'), ...favs.map((x) => productRow(x, true))] : []),
       ...(recent.length ? [h('div.section', 'Senast använda'), h('div.hscroll.chips', recent.map(({ r, f }) => h('button.chip', { onclick: () => step(() => settings(f.m, f.p, f.p.variants.find((v) => v.name === r.variant))) }, fullName(f.p, r.variant))))] : []),
-      ...(S.getRegistry().manufacturers.length ? [h('div.section', 'Tillverkare')] : [emptyState('Inga produkter ännu', 'Lägg till tillverkare och produkter under fliken Produkter.')]),
+      ...(S.getRegistry().manufacturers.length ? [h('div.section', 'Tillverkare')] : [emptyState('Inga produkter', 'De inbyggda produkterna kunde inte läsas in. Stäng appen helt och öppna den igen när telefonen har nät.')]),
       ...[...S.getRegistry().manufacturers].sort(byName).map((m) => row(brandTile(m), m.name, m.products.length === 1 ? '1 produkt' : `${m.products.length} produkter`, () => step(() => show(m.name, 'Välj produkt', false, [...m.products].sort(byName).map((p) => productRow({ m, p }, false)))))),
     ]);
   }
