@@ -42,7 +42,6 @@ const P = {
   backspace: '<path d="M21 4H8l-7 8 7 8h13a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z"/><line x1="18" y1="9" x2="12" y2="15"/><line x1="12" y1="9" x2="18" y2="15"/>',
   calc: '<rect x="4" y="2" width="16" height="20" rx="2.5"/><rect x="7.5" y="5.5" width="9" height="4" rx="1"/><circle cx="8.5" cy="13.5" r=".6"/><circle cx="12" cy="13.5" r=".6"/><circle cx="15.5" cy="13.5" r=".6"/><circle cx="8.5" cy="17.5" r=".6"/><circle cx="12" cy="17.5" r=".6"/><circle cx="15.5" cy="17.5" r=".6"/>',
   box: '<path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/>',
-  sigma: '<path d="M18 4H6l6 8-6 8h12"/>',
   share: '<path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/>',
   download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>',
   air: '<path d="M3 8h11a3 3 0 1 0-3-3"/><path d="M3 12h16a3 3 0 1 1-3 3"/><path d="M3 16h7"/>',
@@ -82,11 +81,11 @@ export function iconButton(name, label, onclick, cls = '') {
   return h('button.iconbtn', { type: 'button', 'aria-label': label, title: label, onclick, class: cls }, icon(name));
 }
 
-/** Sidhuvud med titel, ev. tillbakaknapp och knappar till höger. */
-export function topBar(title, { back, actions = [], subtitle } = {}) {
+/** Sidhuvud med titel, ev. tillbakaknapp och knappar till höger. titleEl visas i stället för titeln, som då bara läses upp. */
+export function topBar(title, { back, actions = [], subtitle, titleEl } = {}) {
   return h('header.topbar',
     back ? iconButton('back', 'Tillbaka', back, 'back') : h('span.spacer'),
-    h('div.titles', h('h1', title), subtitle ? h('div.sub', subtitle) : null),
+    h('div.titles', h('h1', { class: titleEl ? 'vh' : '' }, title), titleEl || null, subtitle ? h('div.sub', subtitle) : null),
     h('div.actions', actions),
   );
 }

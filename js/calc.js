@@ -4,6 +4,7 @@ import { AirMath, Units, fromLs, toLs, parseNumber, formatNumber, speedForFlow }
 import { mountDuct } from './duct.js';
 import { prefs, setPref } from './store.js';
 import { logoSvg } from './brand.js';
+import { calcSwitch } from './tools.js';
 
 const FIELDS = ['K', 'PRESSURE', 'FLOW'];
 
@@ -102,13 +103,13 @@ export function calculatorScreen({ presetK, presetTitle, onBack, go }) {
   const screen = h('div.screen.calc',
     topBar('Kalkylator', {
       back: onBack, subtitle: presetTitle,
-      actions: [iconButton('sigma', 'Fler uträkningar', () => go('#/verktyg')), onBack ? null : iconButton('gear', 'Inställningar', () => go('#/installningar'))],
+      titleEl: onBack ? null : calcSwitch(0),
+      actions: [onBack ? null : iconButton('gear', 'Inställningar', () => go('#/installningar'))],
     }),
     h('div.content.calc-content',
       h('div.calc-scroll', hd.el, tileRow,
         h('div.pills', unitBtn,
-          h('button.pill', { onclick: () => { m.clear(); active = 'K'; fresh = true; render(); } }, 'Rensa'),
-          h('button.pill', { onclick: () => go('#/verktyg') }, 'Fler')),
+          h('button.pill', { onclick: () => { m.clear(); active = 'K'; fresh = true; render(); } }, 'Rensa')),
         errorEl),
       pad),
   );
