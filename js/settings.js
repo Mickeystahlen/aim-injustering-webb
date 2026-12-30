@@ -3,7 +3,6 @@ import { h, topBar, confirmBox, toast } from './ui.js';
 import { prefs, setPref } from './store.js';
 import { applyTheme, isDark, STYLES } from './theme.js';
 import { logoSvg } from './brand.js';
-import { exportFile, importFile } from './products.js';
 import { saveBackup, readBackup, restoreBackup } from './backup.js';
 import { dateStamp } from './share.js';
 import { back } from './nav.js';
@@ -26,7 +25,6 @@ function stylePicker() {
 }
 
 export function settingsScreen() {
-  const fileIn = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: () => importFile(fileIn) });
   const keepOn = h('input', { type: 'checkbox', checked: prefs.keepScreenOn, onchange: () => setPref('keepScreenOn', keepOn.checked) });
   const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
 
@@ -62,10 +60,6 @@ export function settingsScreen() {
           h('p.hint', 'Sparar alla produkter med bilder, projekt, rum och grenar i en fil. Spara den t.ex. i Filer eller skicka den till dig själv. iPhone kan rensa appens data om appen inte används på länge, så spara en kopia då och då.'),
           last,
           h('div.row2', h('button.btn', { onclick: async () => { try { if (await saveBackup()) drawLast(); } catch { toast('Kunde inte spara säkerhetskopian'); } } }, 'Spara kopia'), h('button.btn.tonal', { onclick: () => restoreIn.click() }, 'Återställ')), restoreIn),
-        h('div.section', 'Produktregistret'),
-        h('div.card.setcard',
-          h('p.hint', 'Dela registret som fil, till exempel till en kollega eller till Android-appen. Samma fil kan läsas in här.'),
-          h('div.row2', h('button.btn.tonal', { onclick: exportFile }, 'Dela'), h('button.btn.tonal', { onclick: () => fileIn.click() }, 'Importera')), fileIn),
         !standalone ? h('div.card.setcard.install',
           h('div.card-title', 'Lägg appen på hemskärmen'),
           h('p.hint', 'Tryck på Dela-knappen (fyrkanten med pil upp) i Safari eller Chrome och välj "Lägg till på hemskärmen". Då öppnas appen i helskärm och fungerar utan nät.')) : null,

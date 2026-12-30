@@ -23,7 +23,6 @@ const routes = [
   [/^#\/tillverkare\/([\w-]+)$/, (m) => manufacturerScreen({ id: m[1] }), 'prod'],
   [/^#\/produkt\/([\w-]+)$/, (m, q) => productScreen({ id: m[1], query: q }), 'prod'],
   [/^#\/redigera\/([\w-]+)$/, (m) => editScreen({ id: m[1] }), 'prod'],
-  [/^#\/ny-produkt\/([\w-]+)$/, (m) => editScreen({ manufacturerId: m[1] }), 'prod'],
   [/^#\/injustering$/, () => branchesScreen(), 'bal'],
   [/^#\/gren\/([\w-]+)$/, (m) => branchScreen({ id: m[1] }), 'bal'],
   [/^#\/protokoll$/, () => projectsScreen(), 'prot'],

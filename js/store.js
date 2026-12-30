@@ -128,10 +128,6 @@ export function allProducts() {
   return out;
 }
 
-export function addManufacturer(name) {
-  const m = { id: uid(), name: name.trim(), products: [] };
-  registry.manufacturers.push(m); save(); return m;
-}
 export function manufacturerByName(name) {
   const n = name.trim().toLowerCase();
   return registry.manufacturers.find((m) => m.name.toLowerCase() === n);
@@ -197,19 +193,4 @@ export function importRegistry(file, { keepUserEdits = false } = {}) {
   }
   save();
   return { manufacturers: file.manufacturers.length, created, updated };
-}
-
-export function exportRegistry() {
-  return {
-    format: FORMAT, version: 2, exportedAt: Date.now(),
-    manufacturers: registry.manufacturers.map((m) => ({
-      name: m.name,
-      products: [...m.products].sort((a, b) => a.name.localeCompare(b.name, 'sv')).map((p) => ({
-        name: p.name, category: p.category, step: p.step, note: p.note,
-        imageJpegBase64: p.image && p.image.startsWith('data:image/jpeg;base64,') ? p.image.slice(23) : null,
-        variants: p.variants.map((v) => ({ name: v.name, settings: v.settings.map((s) => ({ position: s.position, k: s.k })) })),
-        settings: [],
-      })),
-    })),
-  };
 }
