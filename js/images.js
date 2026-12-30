@@ -5,7 +5,7 @@ const same = (names) => Object.fromEntries(names.map((n) => [key(n), key(n)]));
 
 // Tillverkare -> logga i bilder/loggor/.
 const LOGOS = {
-  'fläktgroup': 'flaktgroup.svg',
+  'fläktgroup': 'flaktgroup.svg', 'systemair': 'systemair.webp', 'jeven': 'jeven.webp',
   'swegon': 'swegon.webp', 'halton': 'halton.webp', 'lindab': 'lindab.webp', 'trox': 'trox.webp',
   'ets nord': 'ets-nord.webp', 'klimatbyrån': 'klimatbyran.webp', 'climecon': 'climecon.webp',
   'bevent rasch': 'bevent-rasch.webp', 'inventiair': 'inventiair.webp', 'fresh': 'fresh.webp',
@@ -30,6 +30,18 @@ const IMAGES = {
 
 /** Tillverkare -> mapp och vilka produkter varje bildfil visar (samma namn som i data/produkter.json). */
 const BY_FILE = {
+  'klimatbyrån': ['klimatbyran', {
+    dcr: 'DCR-TK', drt: 'DRT/DRT(I)-TK', pet: ['PET/PET(I)-TK', 'PET/PETI-FK', 'PET(I)-FK (2013)'], pli: 'PLI-TK',
+    ra: 'RA/RA(I)-TK', dxr: ['DXR (version d)', 'DXR (version c)'], klk: ['KLKb tilluft', 'KLK frånluft'],
+    ted: ['TED', 'TEDO', 'TED med mätnippel (2013)', 'TEDO med mätnippel (2013)'], tsk: 'TSK-TK', ac: 'AC-AL',
+    bdv: 'BDV', brd: ['BRD-BRL-B', 'BRD(S) / BRL(S) (2013)'], brg: 'BRG-BRL-B',
+    dh: ['DH-DLKR-B', 'DH-DLKR ovananslutning'], kv: ['KV-F', 'KV-E', 'KVe (2013)'], kvp: 'KVP', nxf: 'NXF',
+    e5: ['E5-FLKR', 'E5-FLKR ovananslutning'], dr: 'DR-FLKR', freeair: 'FreeAir', premiair: 'PremiAir (per sida)',
+    'kbi-iris': 'KBI-IRIS', zmc: 'ZMC (version b)',
+  }],
+  'jeven': ['jeven', {
+    turbo: ['TurboSwing / UV-TurboSwing frånluft', 'JSI Turbo / UV-Turbo tilluft'],
+  }],
   'swegon': ['swegon', {
     cbe: 'CBE', cdd: ['CDD tilluft', 'CDD frånluft'], cdk: 'CDK', cdr: ['CDR tilluft', 'CDR frånluft'], ckp: 'CKP',
     ckd: 'CKD', 'colibri-cc': ['COLIBRI CC tilluft', 'COLIBRI CC frånluft'],
@@ -82,6 +94,7 @@ const BY_FILE = {
     did614: 'DID614', 'did-e2': 'DID-E2-NE', 'tellus-lov': 'Tellus-LØV',
   }],
   'systemair': ['systemair', {
+    tfc: 'TFC takfläkt',
     tff: 'TFF', tsr: 'TSR', eff: 'EFF', 'balance-s': ['Balance-S utan luftriktare', 'Balance-S med luftriktare'],
     'balance-e': 'Balance-E', 'bor-r': 'BOR-R', 'bor-c': 'BOR-C', 'cap-c': ['CAP-C tilluft', 'CAP-C frånluft'],
     konika: ['KONIKA tilluft', 'KONIKA frånluft'], 'tso-f': ['TSO-F tilluft', 'TSO-F frånluft'],
